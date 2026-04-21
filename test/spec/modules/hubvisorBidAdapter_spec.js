@@ -293,21 +293,33 @@ describe('Hubvisor Bid Adapter', () => {
   });
 
   describe('getUserSyncs()', () => {
-    it('should return empty array when serverResponses does not have exactly 2 entries', () => {
+    it('should return empty array when no responses have bidders', () => {
       expect(spec.getUserSyncs({}, [])).to.eql([]);
       expect(spec.getUserSyncs({}, [{ body: {} }])).to.eql([]);
-      expect(spec.getUserSyncs({}, [{ body: {} }, { body: {} }, { body: {} }])).to.eql([]);
+      expect(spec.getUserSyncs({}, [{ body: {} }, { body: {} }])).to.eql([]);
     });
 
-    it('should return empty array when sync response has no bidders', () => {
-      const responses = [{ body: {} }, { body: {} }];
-      expect(spec.getUserSyncs({}, responses)).to.eql([]);
+    it('should find the sync response by shape regardless of position', () => {
+      // sync response arrives second (auction arrives first)
+      const responses = [
+        { body: { seatbid: [] } },
+        { body: { bidders: [{ type: 'image', url: 'https://sync.example.com/pixel' }] } },
+      ];
+      const syncs = spec.getUserSyncs({}, responses);
+      expect(syncs).to.eql([{ type: 'image', url: 'https://sync.example.com/pixel' }]);
+    });
+
+    it('should work with only the sync response present', () => {
+      const responses = [
+        { body: { bidders: [{ type: 'image', url: 'https://sync.example.com/pixel' }] } },
+      ];
+      const syncs = spec.getUserSyncs({}, responses);
+      expect(syncs).to.eql([{ type: 'image', url: 'https://sync.example.com/pixel' }]);
     });
 
     it('should map image type syncs', () => {
       const responses = [
         { body: { bidders: [{ type: 'image', url: 'https://sync.example.com/pixel' }] } },
-        { body: {} },
       ];
       const syncs = spec.getUserSyncs({}, responses);
       expect(syncs).to.eql([{ type: 'image', url: 'https://sync.example.com/pixel' }]);
@@ -316,7 +328,6 @@ describe('Hubvisor Bid Adapter', () => {
     it('should map redirect type syncs to image', () => {
       const responses = [
         { body: { bidders: [{ type: 'redirect', url: 'https://sync.example.com/redirect' }] } },
-        { body: {} },
       ];
       const syncs = spec.getUserSyncs({}, responses);
       expect(syncs).to.eql([{ type: 'image', url: 'https://sync.example.com/redirect' }]);
@@ -325,7 +336,6 @@ describe('Hubvisor Bid Adapter', () => {
     it('should map iframe type syncs', () => {
       const responses = [
         { body: { bidders: [{ type: 'iframe', url: 'https://sync.example.com/iframe' }] } },
-        { body: {} },
       ];
       const syncs = spec.getUserSyncs({}, responses);
       expect(syncs).to.eql([{ type: 'iframe', url: 'https://sync.example.com/iframe' }]);
@@ -342,7 +352,6 @@ describe('Hubvisor Bid Adapter', () => {
             ]
           }
         },
-        { body: {} },
       ];
       const syncs = spec.getUserSyncs({}, responses);
       expect(syncs).to.eql([{ type: 'image', url: 'https://sync.example.com/valid' }]);
@@ -358,7 +367,6 @@ describe('Hubvisor Bid Adapter', () => {
             ]
           }
         },
-        { body: {} },
       ];
       const syncs = spec.getUserSyncs({}, responses);
       expect(syncs).to.have.length(2);
